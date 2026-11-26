@@ -26,3 +26,25 @@ resilience4j:
         permitted-number-of-calls-in-half-open-state: 2
         ignore-exceptions:
           - org.springframework.web.client.HttpClientErrorException
+
+  retry:
+    instances:
+      chambreClient:
+        max-attempts: 3
+        wait-duration: 500ms
+        retry-exceptions:
+          - org.springframework.web.client.ResourceAccessException
+          - org.springframework.web.client.HttpServerErrorException
+
+  ratelimiter:
+    instances:
+      affectationChambres:
+        limit-for-period: 5
+        limit-refresh-period: 1s
+        timeout-duration: 0ms
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus        
