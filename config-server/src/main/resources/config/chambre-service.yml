@@ -1,2 +1,11 @@
 server:
   port: 8082
+
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3308/chambre_db
+    username: ${CHAMBRE_DB_USER}
+    password: ${CHAMBRE_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update

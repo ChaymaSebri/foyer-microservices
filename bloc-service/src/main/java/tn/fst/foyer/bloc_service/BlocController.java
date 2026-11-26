@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.List;
+import org.springframework.web.bind.annotation.PutMapping;
 
 @RestController
 @RequestMapping("/api/blocs")
@@ -49,4 +51,11 @@ public class BlocController {
     public record CreateBlocRequest(String nomBloc, Long capaciteBloc) {}
 
     public record BlocDTO(Long idBloc, String nomBloc, long capaciteBloc) {}
+
+    @PutMapping("/affecter-chambre-bloc")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void affecterChambresABloc(@RequestParam("idBloc") long idBloc,
+                                    @RequestBody List<Long> idsChambres) {
+        blocService.affecterChambresABloc(idBloc, idsChambres);
+    }
 }

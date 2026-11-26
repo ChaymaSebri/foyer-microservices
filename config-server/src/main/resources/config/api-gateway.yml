@@ -1,0 +1,17 @@
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: bloc-route
+              uri: lb://bloc-service
+              predicates:
+                - Path=/api/blocs/**
+            - id: chambre-route
+              uri: lb://chambre-service
+              predicates:
+                - Path=/api/chambres/**
