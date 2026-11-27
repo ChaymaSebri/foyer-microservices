@@ -19,6 +19,7 @@ import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import io.micrometer.context.ContextSnapshotFactory;
 
 @Service
 public class BlocService {
@@ -60,15 +61,20 @@ public class BlocService {
     public void affecterChambresABloc(long idBloc, List<Long> idsChambres) {
         getBlocById(idBloc).orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND, "Bloc introuvable"));
+        var contexteTrace = ContextSnapshotFactory.builder().build().captureAll();        
         try {
             affectationRateLimiter.executeSupplier(() ->
                     chambreCircuitBreaker.run(
-                            () -> chambreRetry.executeSupplier(() -> chambreClient.put()
-                                    .uri("/api/chambres/affecter-bloc?blocId={blocId}", idBloc)
-                                    .contentType(MediaType.APPLICATION_JSON)
-                                    .body(idsChambres)
-                                    .retrieve()
-                                    .toBodilessEntity()),
+                            () -> {
+                                try (var scope = contexteTrace.setThreadLocals()) {
+                                    return chambreRetry.executeSupplier(() -> chambreClient.put()
+                                            .uri("/api/chambres/affecter-bloc?blocId={blocId}", idBloc)
+                                            .contentType(MediaType.APPLICATION_JSON)
+                                            .body(idsChambres)
+                                            .retrieve()
+                                            .toBodilessEntity());
+                                }
+                            },
                             erreur -> {
                                 if (erreur instanceof HttpClientErrorException erreurClient) {
                                     throw erreurClient;
