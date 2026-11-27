@@ -54,4 +54,17 @@ management:
       probability: 1.0
     export:
       zipkin:
-        endpoint: http://127.0.0.1:9411/api/v2/spans              
+        endpoint: http://127.0.0.1:9411/api/v2/spans
+
+
+axon:
+  axonserver:
+    servers: localhost:8124
+  serializer:
+    general: jackson
+    events: jackson
+    messages: jackson
+  eventhandling:
+    processors:
+      bloc-projection:
+        mode: tracking     
