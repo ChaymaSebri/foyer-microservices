@@ -12,7 +12,9 @@ public class GatewaySecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
             .csrf(csrf -> csrf.ignoringRequestMatchers(
-                    "/api/blocs/affecter-chambre-bloc"))
+                "/api/blocs/add",
+                "/api/chambres/add",
+                "/api/blocs/affecter-chambre-bloc"))
             .authorizeHttpRequests(auth -> auth
                     .requestMatchers("/api/blocs/**", "/api/chambres/**").authenticated()
                     .anyRequest().permitAll())

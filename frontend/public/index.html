@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestion du foyer</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#blocs">
+      <span class="monogram" aria-hidden="true">F</span>
+      <span>Foyer <small>Gestion universitaire</small></span>
+    </a>
+    <nav aria-label="Navigation principale">
+      <a href="#blocs" data-view="blocs">Blocs</a>
+      <a href="#chambres" data-view="chambres">Chambres</a>
+    </nav>
+  </aside>
+  <main>
+    <div class="toolbar">
+      <details class="access" id="gateway-access" open>
+        <summary><span class="indicator" id="gateway-indicator" aria-hidden="true"></span> Connexion Gateway</summary>
+        <div class="access-body">
+          <div class="fields credentials">
+            <label>Utilisateur<input id="username" autocomplete="username" required pattern="[^:]+"></label>
+            <label>Mot de passe<input id="password" type="password" autocomplete="current-password" required></label>
+            <button id="status-button" class="secondary" type="button">Tester la connexion</button>
+          </div>
+          <p id="gateway-status" class="feedback" role="status"></p>
+        </div>
+      </details>
+    </div>
+    <section id="blocs" class="view" aria-labelledby="blocs-title">
+      <header class="page-header">
+        <h1 id="blocs-title">Blocs</h1>
+        <p>Crée un bloc et gère le rattachement de ses chambres.</p>
+      </header>
+      <div class="grid">
+        <form id="bloc-form" class="card">
+          <h2>Créer un bloc</h2>
+          <label>Nom du bloc<input name="nomBloc" placeholder="Ex. Bloc A" required maxlength="255"></label>
+          <label>Capacité<input name="capaciteBloc" type="number" min="1" max="2147483647" placeholder="Ex. 30" required></label>
+          <button type="submit">Créer le bloc</button>
+          <p class="feedback" role="status"></p>
+          <dl class="record" id="bloc-details" hidden>
+            <dt>Identifiant</dt><dd id="created-bloc-id"></dd>
+            <dt>Nom</dt><dd id="created-bloc-name"></dd>
+            <dt>Capacité</dt><dd id="created-bloc-capacity"></dd>
+          </dl>
+        </form>
+        <form id="affectation-form" class="card">
+          <h2>Affecter une chambre à un bloc</h2>
+          <label>Identifiant du bloc<input name="idBloc" inputmode="numeric" pattern="[1-9][0-9]*" placeholder="Ex. 1" required></label>
+          <label>Identifiant de la chambre<input name="idChambre" inputmode="numeric" pattern="[1-9][0-9]*" placeholder="Ex. 2" required></label>
+          <button type="submit">Affecter la chambre</button>
+          <p class="feedback" role="status"></p>
+          <dl class="record" id="assignment-details" hidden>
+            <dt>Chambre</dt><dd id="assigned-room"></dd>
+            <dt>Bloc confirmé</dt><dd id="assigned-bloc"></dd>
+          </dl>
+          <a class="result-link" id="room-link" href="#chambres" hidden>Voir la fiche de la chambre <span aria-hidden="true">→</span></a>
+        </form>
+      </div>
+    </section>
+    <section id="chambres" class="view" aria-labelledby="chambres-title" hidden>
+      <header class="page-header">
+        <h1 id="chambres-title">Chambres</h1>
+        <p>Ajoute une chambre ou consulte sa fiche et son rattachement.</p>
+      </header>
+      <div class="grid">
+        <form id="chambre-form" class="card">
+          <h2>Créer une chambre</h2>
+          <label>Numéro<input name="numeroChambre" type="number" min="1" max="2147483647" placeholder="Ex. 101" required></label>
+          <label>Type<select name="typeChambre">
+            <option value="SIMPLE">Simple</option>
+            <option value="DOUBLE">Double</option>
+            <option value="TRIPLE">Triple</option>
+          </select></label>
+          <button type="submit">Créer la chambre</button>
+          <p class="feedback" role="status"></p>
+        </form>
+        <form id="consultation-form" class="card">
+          <h2>Consulter une chambre</h2>
+          <label>Identifiant de la chambre<input name="idChambre" inputmode="numeric" pattern="[1-9][0-9]*" placeholder="Ex. 2" required></label>
+          <button type="submit">Afficher la fiche</button>
+          <p class="feedback" role="status"></p>
+          <p class="empty" id="room-empty">La fiche de la chambre s’affichera ici.</p>
+          <div class="room-result" id="chambre-details" hidden>
+            <div class="room-heading">
+              <h3>Chambre <span id="room-number"></span></h3>
+              <span class="chip" id="room-bloc"></span>
+            </div>
+            <dl class="record">
+              <dt>Identifiant</dt><dd id="room-id"></dd>
+              <dt>Type</dt><dd id="room-type"></dd>
+            </dl>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
