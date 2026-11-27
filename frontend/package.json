@@ -3,5 +3,5 @@
   "version": "1.0.0",
   "private": true,
   "engines": { "node": ">=20" },
-  "scripts": { "start": "node server.cjs" }
+  "scripts": { "start": "node --env-file=../api-gateway/.env server.cjs" }
 }

@@ -1,11 +1,6 @@
 const el = (id) => document.getElementById(id);
-const username = el('username');
-const password = el('password');
 const details = el('chambre-details');
 const roomEmpty = el('room-empty');
-const access = el('gateway-access');
-const indicator = el('gateway-indicator');
-const statusButton = el('status-button');
 const actionButtons = document.querySelectorAll('button');
 const navLinks = document.querySelectorAll('[data-view]');
 const roomTypes = { SIMPLE: 'Simple', DOUBLE: 'Double', TRIPLE: 'Triple' };
@@ -13,31 +8,28 @@ let busy = false;
 
 function showView(moveFocus = false) {
   const view = location.hash === '#chambres' ? 'chambres' : 'blocs';
+
   navLinks.forEach((link) => {
     const active = link.dataset.view === view;
     el(link.dataset.view).hidden = !active;
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
+
   const heading = el(view + '-title');
   document.title = heading.textContent + ' | Foyer';
   if (moveFocus) heading.focus();
 }
 
-navLinks.forEach((link) => el(link.dataset.view + '-title').tabIndex = -1);
+navLinks.forEach((link) => {
+  el(link.dataset.view + '-title').tabIndex = -1;
+});
 window.addEventListener('hashchange', () => showView(true));
 showView();
 
-for (const field of [username, password]) {
-  field.addEventListener('input', () => {
-    delete indicator.dataset.state;
-    feedback(el('gateway-status'), '', 'pending');
-  });
-}
-
 const errors = {
   400: 'Vérifie les données saisies.',
-  401: 'Identifiants Gateway incorrects.',
+  401: 'Vérifie les identifiants Gateway configurés côté serveur.',
   403: 'Accès refusé par la Gateway.',
   404: 'Ressource introuvable.',
   409: 'Conflit avec une donnée existante.',
@@ -52,31 +44,39 @@ function feedback(target, text, state) {
   target.dataset.state = state;
 }
 
-async function callApi(authorization, path, method = 'GET', payload) {
-  const headers = { Authorization: authorization };
-  if (payload !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(path, {
-    method, headers, body: JSON.stringify(payload), credentials: 'omit'
-  });
-  if (!response.ok) {
-    throw new Error('HTTP ' + response.status + ' · ' +
-      (errors[response.status] || 'La requête a échoué.'));
+async function callApi(path, method = 'GET', payload) {
+  const options = { method, credentials: 'omit' };
+
+  if (payload !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(payload);
   }
-  const body = await response.json().catch(() => null);
+
+  const response = await fetch(path, options);
+
+  if (!response.ok) {
+    throw new Error(
+      'HTTP ' + response.status + ' · ' +
+      (errors[response.status] || 'La requête a échoué.')
+    );
+  }
+
+  const body = response.status === 204
+    ? null
+    : await response.json().catch(() => null);
+
   return { status: response.status, body };
 }
 
 async function run(target, task) {
   if (busy) return;
-  if (!username.validity.valid || !password.validity.valid) access.open = true;
-  if (!username.reportValidity() || !password.reportValidity()) return;
-  const bytes = new TextEncoder().encode(username.value + ':' + password.value);
-  const authorization = 'Basic ' + btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+
   busy = true;
   actionButtons.forEach((button) => { button.disabled = true; });
   feedback(target, 'Requête en cours…', 'pending');
+
   try {
-    feedback(target, await task(authorization), 'success');
+    feedback(target, await task(), 'success');
   } catch (error) {
     feedback(target, error.message, 'error');
   } finally {
@@ -98,16 +98,23 @@ function bindForm(id, task) {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const fields = new FormData(form);
-    run(form.querySelector('.feedback'), (auth) => task(auth, fields));
+    run(form.querySelector('.feedback'), () => task(fields));
   });
 }
 
-async function readRoom(auth, id) {
-  const { body } = await callApi(auth, '/api/chambres/get?idChambre=' + id);
-  if (!body || Number(body.idChambre) !== id || !Object.hasOwn(body, 'blocId') ||
-      body.numeroChambre == null || typeof body.typeChambre !== 'string') {
+async function readRoom(id) {
+  const { body } = await callApi('/api/chambres/get?idChambre=' + id);
+
+  if (
+    !body ||
+    Number(body.idChambre) !== id ||
+    !Object.hasOwn(body, 'blocId') ||
+    body.numeroChambre == null ||
+    typeof body.typeChambre !== 'string'
+  ) {
     throw new Error('La réponse du service Chambre est inattendue.');
   }
+
   return body;
 }
 
@@ -115,6 +122,7 @@ function displayRoom(room) {
   el('room-id').textContent = room.idChambre;
   el('room-number').textContent = room.numeroChambre;
   el('room-type').textContent = roomTypes[room.typeChambre] || room.typeChambre;
+
   const assigned = room.blocId !== null;
   el('room-bloc').textContent = assigned ? 'Bloc ' + room.blocId : 'Non affectée';
   el('room-bloc').dataset.assigned = assigned;
@@ -122,28 +130,17 @@ function displayRoom(room) {
   details.hidden = false;
 }
 
-statusButton.addEventListener('click', () => {
-  run(el('gateway-status'), async (auth) => {
-    delete indicator.dataset.state;
-    try {
-      const { status, body } = await callApi(auth, '/api/chambres/status');
-      indicator.dataset.state = 'success';
-      const instance = ['string', 'number'].includes(typeof body?.port) ? ' · Instance Chambre sur le port ' + body.port : '';
-      return 'HTTP ' + status + ' · Gateway accessible' + instance + '.';
-    } catch (error) {
-      indicator.dataset.state = 'error';
-      throw error;
-    }
-  });
-});
-
-bindForm('bloc-form', async (auth, fields) => {
+bindForm('bloc-form', async (fields) => {
   el('bloc-details').hidden = true;
+
   const nomBloc = fields.get('nomBloc').trim();
   if (!nomBloc) throw new Error('Saisis le nom du bloc.');
-  const { status, body } = await callApi(auth, '/api/blocs/add', 'POST', {
-    nomBloc, capaciteBloc: Number(fields.get('capaciteBloc'))
+
+  const { status, body } = await callApi('/api/blocs/add', 'POST', {
+    nomBloc,
+    capaciteBloc: Number(fields.get('capaciteBloc'))
   });
+
   if (body?.idBloc != null) {
     el('affectation-form').elements.idBloc.value = body.idBloc;
     el('created-bloc-id').textContent = body.idBloc;
@@ -151,51 +148,65 @@ bindForm('bloc-form', async (auth, fields) => {
     el('created-bloc-capacity').textContent = body.capaciteBloc ?? fields.get('capaciteBloc');
     el('bloc-details').hidden = false;
   }
+
   return 'HTTP ' + status + ' · Bloc créé.';
 });
 
-bindForm('chambre-form', async (auth, fields) => {
-  const { status, body } = await callApi(auth, '/api/chambres/add', 'POST', {
-    numeroChambre: Number(fields.get('numeroChambre')), typeChambre: fields.get('typeChambre')
+bindForm('chambre-form', async (fields) => {
+  const { status, body } = await callApi('/api/chambres/add', 'POST', {
+    numeroChambre: Number(fields.get('numeroChambre')),
+    typeChambre: fields.get('typeChambre')
   });
+
   if (body?.idChambre != null) {
     el('affectation-form').elements.idChambre.value = body.idChambre;
     el('consultation-form').elements.idChambre.value = body.idChambre;
   }
-  return 'HTTP ' + status + ' · Chambre créée.' + (body?.idChambre != null ? ' ID ' + body.idChambre + '.' : '');
+
+  const id = body?.idChambre != null ? ' ID ' + body.idChambre + '.' : '';
+  return 'HTTP ' + status + ' · Chambre créée.' + id;
 });
 
-bindForm('consultation-form', async (auth, fields) => {
+bindForm('consultation-form', async (fields) => {
   details.hidden = true;
   roomEmpty.hidden = true;
-  displayRoom(await readRoom(auth, idFrom(fields, 'idChambre')));
+  displayRoom(await readRoom(idFrom(fields, 'idChambre')));
   return 'Chambre consultée.';
 });
 
-bindForm('affectation-form', async (auth, fields) => {
+bindForm('affectation-form', async (fields) => {
   const assignment = el('assignment-details');
   const roomLink = el('room-link');
   assignment.hidden = true;
   roomLink.hidden = true;
+
   const idBloc = idFrom(fields, 'idBloc');
   const idChambre = idFrom(fields, 'idChambre');
   details.hidden = true;
   roomEmpty.hidden = false;
+
   const consultation = el('consultation-form');
   feedback(consultation.querySelector('.feedback'), '', 'pending');
-  const { status } = await callApi(auth, '/api/blocs/affecter-chambre-bloc?idBloc=' + idBloc, 'PUT', [idChambre]);
+
+  const { status } = await callApi(
+    '/api/blocs/affecter-chambre-bloc?idBloc=' + idBloc,
+    'PUT',
+    [idChambre]
+  );
   consultation.elements.idChambre.value = idChambre;
 
   let room;
   try {
-    room = await readRoom(auth, idChambre);
+    room = await readRoom(idChambre);
   } catch (error) {
     throw new Error('HTTP ' + status + ' · Affectation acceptée. Relecture impossible. ' + error.message);
   }
+
   displayRoom(room);
   if (Number(room.blocId) !== idBloc) {
     throw new Error('HTTP ' + status + ' · Affectation acceptée. La relecture indique un rattachement différent.');
   }
+
   el('assigned-room').textContent = room.numeroChambre + ' (ID ' + idChambre + ')';
   el('assigned-bloc').textContent = 'Bloc ' + idBloc;
   assignment.hidden = false;
